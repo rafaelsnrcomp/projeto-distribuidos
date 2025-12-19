@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: distribuido-service
+spec:
+  clusterIP: None # Headless service para comunicação interna
+  selector:
+    app: processo
+  ports:
+    - port: 5000
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: processo
+spec:
+  serviceName: "distribuido-service"
+  replicas: 3
+  selector:
+    matchLabels:
+      app: processo
+  template:
+    metadata:
+      labels:
+        app: processo
+    spec:
+      containers:
+      - name: node
+        image: app-distribuida:v1
+        imagePullPolicy: Never
+        env:
+        - name: PROCESS_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name # Vai pegar 'processo-0', 'processo-1'...

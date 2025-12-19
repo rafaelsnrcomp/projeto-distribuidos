@@ -1,0 +1,36 @@
+** REBUILD **
+eval $(minikube docker-env)
+docker build -t app-distribuida:v1 .
+kubectl delete pod --all  # Isso força o K8s a recriar os pods com a imagem nova
+
+** Subir o cluster ** 
+kubectl apply -f k8s.yaml
+
+** Verificar os status dos pods **
+kubectl get pods
+
+** Q1 **
+
+kubectl logs -f processo-0
+kubectl logs -f processo-1
+kubectl logs -f processo-2
+-> logs de cada processo
+
+kubectl exec processo-0 -- curl -s http://localhost:5000/send_all  -> mandar mensagem para todos do multicasting
+
+kubectl exec processo-1 -- curl -s -X POST -H "Content-Type: application/json" -d '{"active": true}' http://localhost:5000/set_delay -> atraso no processo 1
+
+kubectl exec processo-1 -- python3 -c "import requests; print(requests.post('http://localhost:5000/set_delay', json={'active': False}).text)" -> retirar o delay do processo 1
+
+
+** Q2 ** 
+
+kubectl exec processo-1 -- curl -s -X POST -H "Content-Type: application/json" -d '{"process_id": 1}' http://processo-0.distribuido-service:5000/request_lock -> processo 1 pede acesso
+
+kubectl exec processo-2 -- curl -s -X POST -H "Content-Type: application/json" -d '{"process_id": 2}' http://processo-0.distribuido-service:5000/request_lock -> processo 2 pede acesso
+
+** Q3 **
+
+kubectl delete pod processo-2 -> queda do líder atual (processo 2)
+
+kubectl exec processo-0 -- curl -s -X POST -H "Content-Type: application/json" -d '{"sender_id": 0}' http://processo-1.distribuido-service:5000/election -> inicio da eleição partindo do processo 0
